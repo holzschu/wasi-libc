@@ -2,15 +2,27 @@
 //
 // SPDX-License-Identifier: BSD-2-Clause
 
-#include <wasi/api.h>
 #include <errno.h>
 #include <unistd.h>
+#include <wasi/api.h>
+
+#ifndef __wasip1__
+#include <wasi/file_utils.h>
+#include <string.h>
+#include <common/errors.h>
+#endif
+
+#ifdef __wasip3__
+#include <wasi/wasip3_block.h>
+#endif
 
 ssize_t pread(int fildes, void *buf, size_t nbyte, off_t offset) {
   if (offset < 0) {
     errno = EINVAL;
     return -1;
   }
+
+#if defined(__wasip1__)
   __wasi_iovec_t iov = {.buf = buf, .buf_len = nbyte};
   size_t bytes_read;
   __wasi_errno_t error =
@@ -28,4 +40,70 @@ ssize_t pread(int fildes, void *buf, size_t nbyte, off_t offset) {
     return -1;
   }
   return bytes_read;
+#elif defined(__wasip2__)
+  // Translate the file descriptor to an internal handle
+  filesystem_borrow_descriptor_t file_handle;
+  if (fd_to_file_handle(fildes, &file_handle) < 0)
+    return -1;
+
+  // Set up a WASI tuple to receive the results
+  wasip2_tuple2_list_u8_bool_t contents;
+
+  // Read the bytes
+  filesystem_error_code_t error_code;
+  size_t bytes_read;
+  bool ok = filesystem_method_descriptor_read(file_handle,
+                                              nbyte,
+                                              offset,
+                                              &contents,
+                                              &error_code);
+  bytes_read = contents.f0.len;
+  // Copy the bytes allocated in the canonical ABI to `buf`
+  memcpy(buf, contents.f0.ptr, bytes_read);
+  wasip2_list_u8_free(&contents.f0);
+
+  // Check for errors
+  if (!ok) {
+    translate_error(&error_code);
+    return -1;
+  }
+
+  return bytes_read;
+#elif defined(__wasip3__)
+  filesystem_borrow_descriptor_t file_handle;
+  if (fd_to_file_handle(fildes, &file_handle) < 0)
+    return -1;
+
+  // Use `read-via-stream` to acquire a stream of data at this specified file
+  // offset, then issue a read and wait for it to finish.
+  filesystem_tuple2_stream_u8_future_result_void_error_code_t io;
+  filesystem_method_descriptor_read_via_stream(file_handle, offset, &io);
+  bool closed;
+  size_t ret = __wasilibc_stream_block_on(
+    filesystem_stream_u8_read(io.f0, buf, nbyte),
+    io.f0,
+    &closed);
+  filesystem_stream_u8_drop_readable(io.f0);
+
+  // If zero bytes were read then read the provided future to see
+  // what happened. Otherwise close the future as we won't be reading the
+  // result.
+  if (ret == 0) {
+    filesystem_result_void_error_code_t result;
+    __wasilibc_future_block_on(
+      filesystem_future_result_void_error_code_read(io.f1, &result),
+      io.f1);
+    filesystem_future_result_void_error_code_drop_readable(io.f1);
+    if (result.is_err) {
+      translate_error(&result.val.err);
+      return -1;
+    }
+  } else {
+    filesystem_future_result_void_error_code_drop_readable(io.f1);
+  }
+  return ret;
+#else
+# error "Unknown WASI version"
+#endif
 }
+

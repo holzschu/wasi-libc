@@ -60,7 +60,6 @@
 #include <__typedef_suseconds_t.h>
 #include <__typedef_time_t.h>
 #include <__typedef_uid_t.h>
-#include <__wasi_snapshot.h>
 #include <alloca.h>
 #include <ar.h>
 #include <arpa/ftp.h>
@@ -86,6 +85,7 @@
 #include <float.h>
 #include <fmtmsg.h>
 #include <fnmatch.h>
+#include <fts.h>
 #include <ftw.h>
 #include <getopt.h>
 #include <glob.h>
@@ -115,6 +115,7 @@
 #include <netpacket/packet.h>
 #include <nl_types.h>
 #include <poll.h>
+#include <pthread.h>
 #include <regex.h>
 #include <sched.h>
 #include <search.h>
@@ -165,11 +166,16 @@
 #include <unistd.h>
 #include <utime.h>
 #include <values.h>
+#include <wasi/__generated_wasip2.h>
 #include <wasi/api.h>
+#include <wasi/libc-busywait.h>
 #include <wasi/libc-environ.h>
 #include <wasi/libc-find-relpath.h>
 #include <wasi/libc-nocwd.h>
 #include <wasi/libc.h>
+#include <wasi/version.h>
+#include <wasi/wasip1.h>
 #include <wasi/wasip2.h>
+#include <wasi/wasip3.h>
 #include <wchar.h>
 #include <wctype.h>

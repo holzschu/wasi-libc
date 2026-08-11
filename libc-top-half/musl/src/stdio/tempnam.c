@@ -6,10 +6,6 @@
 #include <string.h>
 #include <stdlib.h>
 #include "syscall.h"
-// a-Shell: not needed
-#if 0
-#include "kstat.h"
-#endif
 
 #define MAXTRIES 100
 
@@ -56,12 +52,16 @@ char *tempnam(const char *dir, const char *pfx)
 
 	for (try=0; try<MAXTRIES; try++) {
 		__randname(s+l-6);
+<<<<<<< HEAD
 #if 0
 #ifdef SYS_lstat
 		r = __syscall(SYS_lstat, s, &(struct kstat){0});
+=======
+#ifdef SYS_readlink
+		r = __syscall(SYS_readlink, s, (char[1]){0}, 1);
+>>>>>>> 161b3195fc2558d2b1ba3eb9ffae3b2b47407623
 #else
-		r = __syscall(SYS_fstatat, AT_FDCWD, s,
-			&(struct kstat){0}, AT_SYMLINK_NOFOLLOW);
+		r = __syscall(SYS_readlinkat, AT_FDCWD, s, (char[1]){0}, 1);
 #endif
 		if (r == -ENOENT) return strdup(s);
 #else 

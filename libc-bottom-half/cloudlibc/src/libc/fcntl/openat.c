@@ -9,6 +9,14 @@
 #include <fcntl.h>
 #include <string.h>
 
+#ifndef __wasip1__
+#include <wasi/file.h>
+#include <wasi/descriptor_table.h>
+#include <wasi/file_utils.h>
+#include <common/errors.h>
+#endif
+
+#ifdef __wasip1__
 static_assert(O_APPEND == __WASI_FDFLAGS_APPEND, "Value mismatch");
 static_assert(O_DSYNC == __WASI_FDFLAGS_DSYNC, "Value mismatch");
 static_assert(O_NONBLOCK == __WASI_FDFLAGS_NONBLOCK, "Value mismatch");
@@ -19,8 +27,10 @@ static_assert(O_CREAT >> 12 == __WASI_OFLAGS_CREAT, "Value mismatch");
 static_assert(O_DIRECTORY >> 12 == __WASI_OFLAGS_DIRECTORY, "Value mismatch");
 static_assert(O_EXCL >> 12 == __WASI_OFLAGS_EXCL, "Value mismatch");
 static_assert(O_TRUNC >> 12 == __WASI_OFLAGS_TRUNC, "Value mismatch");
+#endif
 
 int __wasilibc_nocwd_openat_nomode(int fd, const char *path, int oflag) {
+#if defined(__wasip1__)
   // Compute rights corresponding with the access modes provided.
   // Attempt to obtain all rights, except the ones that contradict the
   // access mode provided to openat().
@@ -80,4 +90,81 @@ int __wasilibc_nocwd_openat_nomode(int fd, const char *path, int oflag) {
     return -1;
   }
   return newfd;
+#elif defined(__wasip2__) || defined(__wasip3__)
+  // Set up path flags
+  filesystem_path_flags_t lookup_flags = 0;
+  if ((oflag & O_NOFOLLOW) == 0)
+    lookup_flags |= FILESYSTEM_PATH_FLAGS_SYMLINK_FOLLOW;
+
+  // Set up open flags
+  filesystem_open_flags_t open_flags = 0;
+  if ((oflag & O_CREAT) != 0)
+      open_flags |= FILESYSTEM_OPEN_FLAGS_CREATE;
+  if ((oflag & O_DIRECTORY) != 0)
+      open_flags |= FILESYSTEM_OPEN_FLAGS_DIRECTORY;
+  if ((oflag & O_EXCL) != 0)
+      open_flags |= FILESYSTEM_OPEN_FLAGS_EXCLUSIVE;
+  if ((oflag & O_TRUNC) != 0)
+      open_flags |= FILESYSTEM_OPEN_FLAGS_TRUNCATE;
+
+  // Set up descriptor flags
+  filesystem_descriptor_flags_t fs_flags = 0;
+
+  switch (oflag & O_ACCMODE) {
+    case O_RDONLY:
+    case O_RDWR:
+    case O_WRONLY:
+      if ((oflag & O_RDONLY) != 0) {
+        fs_flags |= FILESYSTEM_DESCRIPTOR_FLAGS_READ;
+      }
+      if ((oflag & O_WRONLY) != 0) {
+        fs_flags |= FILESYSTEM_DESCRIPTOR_FLAGS_WRITE | FILESYSTEM_DESCRIPTOR_FLAGS_MUTATE_DIRECTORY;
+      }
+      break;
+    case O_EXEC:
+      break;
+    case O_SEARCH:
+      break;
+    default:
+      errno = EINVAL;
+      return -1;
+  }
+
+  if ((oflag & O_SYNC) != 0)
+    fs_flags |= FILESYSTEM_DESCRIPTOR_FLAGS_FILE_INTEGRITY_SYNC;
+  if ((oflag & O_DSYNC) != 0)
+    fs_flags |= FILESYSTEM_DESCRIPTOR_FLAGS_DATA_INTEGRITY_SYNC;
+  if ((oflag & O_RSYNC) != 0)
+    fs_flags |= FILESYSTEM_DESCRIPTOR_FLAGS_REQUESTED_WRITE_SYNC;
+
+  // Translate the file descriptor to an internal handle
+  filesystem_borrow_descriptor_t file_handle;
+  if (fd_to_file_handle(fd, &file_handle) < 0)
+    return -1;
+
+  // Construct a WASI string for the path
+  wasi_string_t wasi_path;
+  if (wasi_string_from_c(path, &wasi_path) < 0)
+    return -1;
+
+  // Open the file, yielding a new handle
+  filesystem_own_descriptor_t new_handle;
+  filesystem_error_code_t error_code;
+  bool ok = filesystem_method_descriptor_open_at(file_handle,
+                                                 lookup_flags,
+                                                 &wasi_path,
+                                                 open_flags,
+                                                 fs_flags,
+                                                 &new_handle,
+                                                 &error_code);
+  if (!ok) {
+    translate_error(&error_code);
+    return -1;
+  }
+
+  // Update the descriptor table with the new handle
+  return __wasilibc_add_file(new_handle, oflag);
+#else
+# error "Unsupported WASI version"
+#endif
 }

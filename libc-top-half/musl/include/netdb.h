@@ -1,6 +1,8 @@
 #ifndef	_NETDB_H
 #define	_NETDB_H
 
+#include <wasi/version.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -44,6 +46,7 @@ struct addrinfo {
 #define EAI_NONAME     -2
 #define EAI_AGAIN      -3
 #define EAI_FAIL       -4
+#define EAI_NODATA     -5
 #define EAI_FAMILY     -6
 #define EAI_SOCKTYPE   -7
 #define EAI_SERVICE    -8
@@ -121,7 +124,7 @@ __attribute__((const))
 #ifdef __wasilibc_unmodified_upstream
 int *__h_errno_location(void);
 #define h_errno (*__h_errno_location())
-#elif (defined __wasilibc_use_wasip2)
+#elif !(defined __wasip1__)
 extern _Thread_local int h_errno;
 #define h_errno h_errno
 #endif
