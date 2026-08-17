@@ -44,7 +44,7 @@ BULK_MEMORY_THRESHOLD ?= 32
 # make command-line.
 
 # Set the default WASI target triple.
-TARGET_TRIPLE = wasm32-wasi
+TARGET_TRIPLE = wasm32-wasip1
 
 # Threaded version necessitates a different target, as objects from different
 # targets can't be mixed together while linking.
@@ -83,24 +83,26 @@ ifeq ($(WASI_SNAPSHOT), p1)
 # this list.
 LIBC_BOTTOM_HALF_OMIT_SOURCES := \
 	$(LIBC_BOTTOM_HALF_SOURCES)/wasip2.c \
+	$(LIBC_BOTTOM_HALF_SOURCES)/wasip2_stdio.c \
 	$(LIBC_BOTTOM_HALF_SOURCES)/descriptor_table.c \
-	$(LIBC_BOTTOM_HALF_SOURCES)/connect.c \
-	$(LIBC_BOTTOM_HALF_SOURCES)/socket.c \
-	$(LIBC_BOTTOM_HALF_SOURCES)/send.c \
-	$(LIBC_BOTTOM_HALF_SOURCES)/recv.c \
+	$(LIBC_BOTTOM_HALF_SOURCES)/udp.c \
+ 	$(LIBC_BOTTOM_HALF_SOURCES)/socket.c \
+ 	$(LIBC_BOTTOM_HALF_SOURCES)/connect.c \
+ 	$(LIBC_BOTTOM_HALF_SOURCES)/send.c \
+ 	$(LIBC_BOTTOM_HALF_SOURCES)/recv.c \
 	$(LIBC_BOTTOM_HALF_SOURCES)/sockets_utils.c \
 	$(LIBC_BOTTOM_HALF_SOURCES)/bind.c \
 	$(LIBC_BOTTOM_HALF_SOURCES)/listen.c \
-	$(LIBC_BOTTOM_HALF_SOURCES)/accept-wasip2.c \
+	$(LIBC_BOTTOM_HALF_SOURCES)/accept.c \
 	$(LIBC_BOTTOM_HALF_SOURCES)/shutdown.c \
 	$(LIBC_BOTTOM_HALF_SOURCES)/sockopt.c \
 	$(LIBC_BOTTOM_HALF_SOURCES)/poll-wasip2.c \
 	$(LIBC_BOTTOM_HALF_SOURCES)/getsockpeername.c \
 	$(LIBC_BOTTOM_HALF_SOURCES)/netdb.c
 LIBC_BOTTOM_HALF_ALL_SOURCES := $(filter-out $(LIBC_BOTTOM_HALF_OMIT_SOURCES),$(LIBC_BOTTOM_HALF_ALL_SOURCES))
-# Omit p2-specific headers from include-all.c test.
+# Omit p2- and p3- specific headers from include-all.c test.
 # for exception-handling.
-INCLUDE_ALL_CLAUSES := -not -name wasip2.h -not -name descriptor_table.h
+INCLUDE_ALL_CLAUSES := -not -name __generated_wasip2.h  -not -name  __generated_wasip3.h  -not -name descriptor_table.h -not -name version.h.in 
 endif
 
 ifeq ($(WASI_SNAPSHOT), p2)
@@ -123,6 +125,8 @@ endif
 LIBC_BOTTOM_HALF_ALL_SOURCES := $(filter-out $(LIBC_BOTTOM_HALF_SOURCES)/chdir.c,$(LIBC_BOTTOM_HALF_ALL_SOURCES))
 LIBC_BOTTOM_HALF_ALL_SOURCES := $(filter-out $(LIBC_BOTTOM_HALF_SOURCES)/getcwd.c,$(LIBC_BOTTOM_HALF_ALL_SOURCES))
 # LIBC_BOTTOM_HALF_ALL_SOURCES := $(LIBC_BOTTOM_HALF_ALL_SOURCES) $(LIBC_BOTTOM_HALF_SOURCES)/chdir.c
+# let's add fts.c to that:
+LIBC_BOTTOM_HALF_ALL_SOURCES := $(LIBC_BOTTOM_HALF_ALL_SOURCES) fts/musl-fts/fts.c
 
 LIBWASI_EMULATED_MMAN_SOURCES = \
     $(sort $(shell find $(LIBC_BOTTOM_HALF_DIR)/mman -name \*.c))
@@ -167,6 +171,9 @@ LIBC_TOP_HALF_MUSL_SOURCES = \
         network/inet_ntop.c \
         network/inet_pton.c \
         network/inet_aton.c \
+        network/inet_ntoa.c \
+        network/inet_legacy.c \
+        network/inet_addr.c \
         network/in6addr_any.c \
         network/in6addr_loopback.c \
         fenv/fenv.c \
@@ -211,6 +218,7 @@ LIBC_TOP_HALF_MUSL_SOURCES = \
         env/putenv.c \
         env/setenv.c \
         env/unsetenv.c \
+        env/__init_tls.c \
         unistd/posix_close.c \
         temp/__randname.c \
         temp/mkdtemp.c \
@@ -222,12 +230,84 @@ LIBC_TOP_HALF_MUSL_SOURCES = \
         unistd/getcwd.c \
         unistd/chdir.c \
         unistd/fchdir.c \
+		unistd/gethostname.c \
         process/system.c \
         legacy/futimes.c \
         legacy/lutimes.c \
         stat/futimesat.c \
         legacy/getpagesize.c \
-        thread/thrd_sleep.c \
+		thread/single-threaded/pthread_barrier_destroy.c \
+		thread/single-threaded/pthread_barrier_init.c \
+		thread/single-threaded/pthread_barrier_wait.c \
+		thread/single-threaded/pthread_cond_broadcast.c \
+		thread/single-threaded/pthread_cond_destroy.c \
+		thread/single-threaded/pthread_cond_init.c \
+		thread/single-threaded/pthread_cond_signal.c \
+		thread/single-threaded/pthread_cond_timedwait.c \
+		thread/single-threaded/pthread_cond_wait.c \
+		thread/single-threaded/pthread_create.c \
+		thread/single-threaded/pthread_detach.c \
+		thread/single-threaded/pthread_join.c \
+		thread/single-threaded/pthread_mutex_consistent.c \
+		thread/single-threaded/pthread_mutex_getprioceiling.c \
+		thread/single-threaded/pthread_mutex_lock.c \
+		thread/single-threaded/pthread_mutex_timedlock.c \
+		thread/single-threaded/pthread_mutex_trylock.c \
+		thread/single-threaded/pthread_mutex_unlock.c \
+		thread/single-threaded/pthread_once.c \
+		thread/single-threaded/pthread_rwlock_rdlock.c \
+		thread/single-threaded/pthread_rwlock_timedrdlock.c \
+		thread/single-threaded/pthread_rwlock_timedwrlock.c \
+		thread/single-threaded/pthread_rwlock_tryrdlock.c \
+		thread/single-threaded/pthread_rwlock_trywrlock.c \
+		thread/single-threaded/pthread_rwlock_unlock.c \
+		thread/single-threaded/pthread_rwlock_wrlock.c \
+		thread/single-threaded/pthread_spin_lock.c \
+		thread/single-threaded/pthread_spin_trylock.c \
+		thread/single-threaded/pthread_spin_unlock.c \
+		thread/common/default_attr.c \
+		thread/common/pthread_attr_destroy.c \
+		thread/common/pthread_attr_get.c \
+		thread/common/pthread_attr_init.c \
+		thread/common/pthread_attr_setdetachstate.c \
+		thread/common/pthread_attr_setguardsize.c \
+		thread/common/pthread_attr_setschedparam.c \
+		thread/common/pthread_attr_setstack.c \
+		thread/common/pthread_attr_setstacksize.c \
+		thread/common/pthread_barrierattr_destroy.c \
+		thread/common/pthread_barrierattr_init.c \
+		thread/common/pthread_barrierattr_setpshared.c \
+		thread/common/pthread_cancel.c \
+		thread/common/pthread_cleanup_push.c \
+		thread/common/pthread_condattr_destroy.c \
+		thread/common/pthread_condattr_init.c \
+		thread/common/pthread_condattr_setclock.c \
+		thread/common/pthread_condattr_setpshared.c \
+		thread/common/pthread_equal.c \
+		thread/common/pthread_getattr_np.c \
+		thread/common/pthread_getspecific.c \
+		thread/common/pthread_key_create.c \
+		thread/common/pthread_mutex_destroy.c \
+		thread/common/pthread_mutex_init.c \
+		thread/common/pthread_mutexattr_destroy.c \
+		thread/common/pthread_mutexattr_init.c \
+		thread/common/pthread_mutexattr_setprotocol.c \
+		thread/common/pthread_mutexattr_setpshared.c \
+		thread/common/pthread_mutexattr_setrobust.c \
+		thread/common/pthread_mutexattr_settype.c \
+		thread/common/pthread_rwlock_destroy.c \
+		thread/common/pthread_rwlock_init.c \
+		thread/common/pthread_rwlockattr_destroy.c \
+		thread/common/pthread_rwlockattr_init.c \
+		thread/common/pthread_rwlockattr_setpshared.c \
+		thread/common/pthread_self.c \
+		thread/common/pthread_setcancelstate.c \
+		thread/common/pthread_setcanceltype.c \
+		thread/common/pthread_setspecific.c \
+		thread/common/pthread_spin_destroy.c \
+		thread/common/pthread_spin_init.c \
+		thread/common/pthread_testcancel.c \
+		thread/common/thrd_sleep.c \
     ) \
     $(filter-out %/procfdname.c %/syscall.c %/syscall_ret.c %/vdso.c %/version.c, \
                  $(wildcard $(LIBC_TOP_HALF_MUSL_SRC_DIR)/internal/*.c)) \
@@ -558,14 +638,15 @@ endif
 
 ifeq ($(THREAD_MODEL), single)
 # Remove headers not supported in single-threaded mode.
-MUSL_OMIT_HEADERS += "pthread.h"
+# Apperently not anymore with wasi-sdk-33?
+# MUSL_OMIT_HEADERS += "pthread.h"
 endif
 
 default: finish
 
 LIBC_SO_OBJS = $(patsubst %.o,%.pic.o,$(filter-out $(MUSL_PRINTSCAN_OBJS),$(LIBC_OBJS)))
 MUSL_PRINTSCAN_LONG_DOUBLE_SO_OBJS = $(patsubst %.o,%.pic.o,$(MUSL_PRINTSCAN_LONG_DOUBLE_OBJS))
-LIBWASI_EMULATED_MMAN_SO_OBJS = $(patsubst %.o,%.pic.o,$(LIBWASI_EMULATED_MMAN_OBJS))
+LIBWASI_EMULATED_MMAN_SO_OBJS = $(patsubst %.o,%.pic.o,$(LIBWASI_EMULATED_MMAN_OBJS)) 
 LIBWASI_EMULATED_PROCESS_CLOCKS_SO_OBJS = $(patsubst %.o,%.pic.o,$(LIBWASI_EMULATED_PROCESS_CLOCKS_OBJS))
 LIBWASI_EMULATED_GETPID_SO_OBJS = $(patsubst %.o,%.pic.o,$(LIBWASI_EMULATED_GETPID_OBJS))
 LIBWASI_EMULATED_SIGNAL_SO_OBJS = $(patsubst %.o,%.pic.o,$(LIBWASI_EMULATED_SIGNAL_OBJS))
@@ -601,8 +682,9 @@ PIC_OBJS = \
 # to CC.  This is a workaround for a Windows command line size limitation.  See
 # the `%.a` rule below for details.
 $(SYSROOT_LIB)/%.so: $(OBJDIR)/%.so.a $(BUILTINS_LIB)
-	$(CC) --target=$(TARGET_TRIPLE) -nodefaultlibs -shared --sysroot=$(SYSROOT) \
-	-o $@ -Wl,--whole-archive $< -Wl,--no-whole-archive $(BUILTINS_LIB)
+	#$(CC) --target=$(TARGET_TRIPLE) -nodefaultlibs -shared --sysroot=$(SYSROOT) \
+	#-o $@ -Wl,--whole-archive $< -Wl,--no-whole-archive $(BUILTINS_LIB) \
+	# -Wl,--allow-undefined-file=linker-provided-symbols.txt  
 
 $(OBJDIR)/libc.so.a: $(LIBC_SO_OBJS) $(MUSL_PRINTSCAN_LONG_DOUBLE_SO_OBJS)
 
@@ -712,11 +794,13 @@ startup_files $(LIBC_BOTTOM_HALF_ALL_OBJS) $(LIBC_BOTTOM_HALF_ALL_SO_OBJS): CFLA
     -I$(LIBC_TOP_HALF_MUSL_SRC_DIR)/internal
 
 $(LIBC_TOP_HALF_ALL_OBJS) $(LIBC_TOP_HALF_ALL_SO_OBJS) $(MUSL_PRINTSCAN_LONG_DOUBLE_OBJS) $(MUSL_PRINTSCAN_LONG_DOUBLE_SO_OBJS) $(MUSL_PRINTSCAN_NO_FLOATING_POINT_OBJS) $(LIBWASI_EMULATED_SIGNAL_MUSL_OBJS) $(LIBWASI_EMULATED_SIGNAL_MUSL_SO_OBJS) $(LIBDL_OBJS) $(LIBDL_SO_OBJS) $(LIBSETJMP_OBJS) $(LIBSETJMP_SO_OBJS): CFLAGS += \
+    -I$($(LIBC_TOP_HALF_MUSL_DIR))/include \
     -I$(LIBC_TOP_HALF_MUSL_SRC_DIR)/include \
     -I$(LIBC_TOP_HALF_MUSL_SRC_DIR)/internal \
     -I$(LIBC_TOP_HALF_MUSL_DIR)/arch/wasm32 \
     -I$(LIBC_TOP_HALF_MUSL_DIR)/arch/generic \
     -I$(LIBC_TOP_HALF_HEADERS_PRIVATE) \
+    -I$(LIBC_BOTTOM_HALF_CLOUDLIBC_SRC) \
     -Wno-parentheses \
     -Wno-shift-op-parentheses \
     -Wno-bitwise-op-parentheses \
@@ -752,6 +836,8 @@ include_dirs:
 	# Copy in the musl's "bits" header files.
 	cp -r "$(LIBC_TOP_HALF_MUSL_DIR)"/arch/generic/bits/* "$(SYSROOT_INC)/bits"
 	cp -r "$(LIBC_TOP_HALF_MUSL_DIR)"/arch/wasm32/bits/* "$(SYSROOT_INC)/bits"
+	# And add fts.h:
+	cp -r fts/musl-fts/fts.h $(SYSROOT_INC)/
 
 	# Remove selected header files.
 	$(RM) $(patsubst %,$(SYSROOT_INC)/%,$(MUSL_OMIT_HEADERS))
@@ -853,7 +939,7 @@ check-symbols: startup_files libc
 	for undef_sym in $$("$(NM)" --undefined-only "$(SYSROOT_LIB)"/libc.a "$(SYSROOT_LIB)"/libc-*.a "$(SYSROOT_LIB)"/*.o \
 	    |grep ' U ' |sed 's/.* U //' |LC_ALL=C sort |uniq); do \
 	    grep -q '\<'$$undef_sym'\>' "$(DEFINED_SYMBOLS)" || echo $$undef_sym; \
-	done | grep -E -v "^__mul|__memory_base" > "$(UNDEFINED_SYMBOLS)"
+	done | grep -E -v "^__mul|__memory_base|__indirect_function_table|__wasm_first_page_end" > "$(UNDEFINED_SYMBOLS)"
 	grep '^_*imported_wasi_' "$(UNDEFINED_SYMBOLS)" \
 	    > "$(SYSROOT_LIB)/libc.imports"
 

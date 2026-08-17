@@ -30,9 +30,84 @@
   udp_method_udp_socket_set_unicast_hop_limit
 #endif
 
+#ifdef __wasip1__
+// TODO for socket support in a-Shell
+#include <stdbool.h>
+#include <sys/stat.h>
+#include <poll.h>
+#include <wasi/api.h>
+/// Opaque state that the `poll` function manages for itself.
+typedef struct poll_state_t poll_state_t;
+
+typedef struct sockets_own_udp_socket_t {
+  int32_t __handle;
+} sockets_own_udp_socket_t;
+typedef uint8_t network_ip_address_family_t;
+typedef network_ip_address_family_t sockets_ip_address_family_t;
+extern void udp_udp_socket_drop_own(sockets_own_udp_socket_t handle); // defined in wasip2.h
+#define sockets_udp_socket_drop_own udp_udp_socket_drop_own // defined in wasip2.c, goes to the interpreter.
+
+typedef struct sockets_ipv4_address_t {
+  uint8_t   f0;
+  uint8_t   f1;
+  uint8_t   f2;
+  uint8_t   f3;
+} sockets_ipv4_address_t;
+
+typedef struct sockets_ipv6_address_t {
+  uint16_t   f0;
+  uint16_t   f1;
+  uint16_t   f2;
+  uint16_t   f3;
+  uint16_t   f4;
+  uint16_t   f5;
+  uint16_t   f6;
+  uint16_t   f7;
+} sockets_ipv6_address_t;
+
+typedef struct sockets_ip_address_t {
+  uint8_t tag;
+  union {
+    sockets_ipv4_address_t     ipv4;
+    sockets_ipv6_address_t     ipv6;
+  } val;
+} sockets_ip_address_t;
+
+#define SOCKETS_IP_ADDRESS_IPV4 0
+#define SOCKETS_IP_ADDRESS_IPV6 1
+
+typedef struct sockets_ipv4_socket_address_t {
+  // sin_port
+  uint16_t   port;
+  // sin_addr
+  sockets_ipv4_address_t   address;
+} sockets_ipv4_socket_address_t;
+
+typedef struct sockets_ipv6_socket_address_t {
+  // sin6_port
+  uint16_t   port;
+  // sin6_flowinfo
+  uint32_t   flow_info;
+  // sin6_addr
+  sockets_ipv6_address_t   address;
+  // sin6_scope_id
+  uint32_t   scope_id;
+} sockets_ipv6_socket_address_t;
+
+typedef struct sockets_ip_socket_address_t {
+  uint8_t tag;
+  union {
+    sockets_ipv4_socket_address_t     ipv4;
+    sockets_ipv6_socket_address_t     ipv6;
+  } val;
+} sockets_ip_socket_address_t;
+#endif
+
 // Pollables here are lazily initialized as-needed.
 typedef struct {
-#if defined(__wasip2__)
+#if defined(__wasip1__)
+// TODO for socket support in a-Shell
+#elif defined(__wasip2__)
   udp_own_incoming_datagram_stream_t incoming;
   poll_own_pollable_t incoming_pollable;
   udp_own_outgoing_datagram_stream_t outgoing;
@@ -119,6 +194,7 @@ typedef struct {
 
 typedef struct {
   sockets_own_udp_socket_t socket;
+#ifndef __wasip1__
 #ifdef __wasip2__
   // Lazily initialized as-needed pollable.
   poll_own_pollable_t socket_pollable;
@@ -126,13 +202,19 @@ typedef struct {
   bool blocking;
   sockets_ip_address_family_t family;
   udp_socket_state_t state;
+#endif
 } udp_socket_t;
 
+#ifndef __wasip1__
 static descriptor_vtable_t udp_vtable;
+#endif
 
 int __wasilibc_add_udp_socket(sockets_own_udp_socket_t socket,
                               sockets_ip_address_family_t family,
                               bool blocking) {
+#ifdef __wasip1__
+	return 0;
+#else
   udp_socket_t *udp = calloc(1, sizeof(udp_socket_t));
   if (!udp) {
     sockets_udp_socket_drop_own(socket);
@@ -148,10 +230,12 @@ int __wasilibc_add_udp_socket(sockets_own_udp_socket_t socket,
   entry.vtable = &udp_vtable;
   entry.data = udp;
   return descriptor_table_insert(entry);
+#endif
 }
 
 static int udp_create_streams(udp_socket_t *socket,
                               sockets_ip_socket_address_t *remote_address) {
+#ifndef __wasip1__
   // Assert that:
   // - We're already bound. This is required by WASI.
   // - We have no active streams. From WASI:
@@ -191,12 +275,14 @@ static int udp_create_streams(udp_socket_t *socket,
   } else {
     socket->state.tag = UDP_SOCKET_STATE_BOUND_STREAMING;
   }
-
+#endif
   return 0;
 }
 
 static void udp_close_streams(udp_socket_streams_t *streams) {
-#ifdef __wasip2__
+#if defined(__wasip1__)
+	// TODO, yet again
+#elif defined(__wasip2__)
   if (streams->incoming_pollable.__handle != 0) {
     poll_pollable_drop_own(streams->incoming_pollable);
     streams->incoming_pollable.__handle = 0;
@@ -257,6 +343,7 @@ static void udp_close_streams(udp_socket_streams_t *streams) {
 /// Returns the internal `udp_socket_streams_t*` in use, or `NULL` if the socket
 /// isn't in such a state.
 static udp_socket_streams_t *udp_streams(udp_socket_t *socket) {
+#ifndef __wasip1__
   switch (socket->state.tag) {
   case UDP_SOCKET_STATE_BOUND_STREAMING:
     return &socket->state.bound_streaming.streams;
@@ -265,6 +352,9 @@ static udp_socket_streams_t *udp_streams(udp_socket_t *socket) {
   default:
     return NULL;
   }
+#else 
+  return NULL;
+#endif
 }
 
 static void udp_free(void *data) {
@@ -284,8 +374,10 @@ static void udp_free(void *data) {
 }
 
 static int udp_set_blocking(void *data, bool blocking) {
+#ifndef __wasip1__
   udp_socket_t *udp = (udp_socket_t *)data;
   udp->blocking = blocking;
+#endif
   return 0;
 }
 
@@ -337,6 +429,7 @@ static int udp_handle_error(udp_socket_t *socket, sockets_error_code_t *error) {
 
 static int udp_do_bind(udp_socket_t *socket,
                        sockets_ip_socket_address_t *address) {
+#ifndef __wasip1__
   if (socket->state.tag != UDP_SOCKET_STATE_UNBOUND) {
     errno = EINVAL;
     return -1;
@@ -367,23 +460,31 @@ static int udp_do_bind(udp_socket_t *socket,
 
   // Bind successful.
   socket->state.tag = UDP_SOCKET_STATE_BOUND_NOSTREAMS;
+#endif
   return 0;
 }
 
 static int udp_bind(void *data, const struct sockaddr *addr,
                     socklen_t addrlen) {
+#ifndef __wasip1__
   udp_socket_t *socket = (udp_socket_t *)data;
   sockets_ip_socket_address_t local_address;
   if (__wasilibc_sockaddr_to_wasi(socket->family, addr, addrlen,
                                   &local_address) < 0)
     return -1;
   return udp_do_bind(socket, &local_address);
+#else
+  return 0;
+#endif
 }
 
 // When `connect` is called on a UDP socket with an AF_UNSPEC address, it is
 // actually a "disconnect" request.
 static int udp_connect(void *data, const struct sockaddr *addr,
                        socklen_t addrlen) {
+#ifdef __wasip1__
+	return 0;
+#else
   udp_socket_t *socket = (udp_socket_t *)data;
   if (addr == NULL || addrlen < sizeof(struct sockaddr)) {
     errno = EINVAL;
@@ -429,10 +530,14 @@ static int udp_connect(void *data, const struct sockaddr *addr,
 
   return udp_create_streams(socket,
                             has_remote_address ? &remote_address : NULL);
+#endif
 }
 
 static int udp_getsockname(void *data, struct sockaddr *addr,
                            socklen_t *addrlen) {
+#ifdef __wasip1__
+	return 0;
+#else
   udp_socket_t *socket = (udp_socket_t *)data;
   output_sockaddr_t output_addr;
   if (__wasilibc_sockaddr_validate(socket->family, addr, addrlen,
@@ -469,10 +574,14 @@ static int udp_getsockname(void *data, struct sockaddr *addr,
 
   __wasilibc_wasi_to_sockaddr(result, &output_addr);
   return 0;
+#endif
 }
 
 static int udp_getpeername(void *data, struct sockaddr *addr,
                            socklen_t *addrlen) {
+#ifdef __wasip1__
+	return 0;
+#else
   udp_socket_t *socket = (udp_socket_t *)data;
   output_sockaddr_t output_addr;
   if (__wasilibc_sockaddr_validate(socket->family, addr, addrlen,
@@ -509,6 +618,7 @@ static int udp_getpeername(void *data, struct sockaddr *addr,
 
   __wasilibc_wasi_to_sockaddr(result, &output_addr);
   return 0;
+#endif
 }
 
 #ifdef __wasip3__
@@ -559,6 +669,9 @@ static void wasip3_recv_ready(void *data, poll_state_t *state,
 
 static ssize_t udp_recvfrom(void *data, void *buffer, size_t length, int flags,
                             struct sockaddr *addr, socklen_t *addrlen) {
+#ifdef __wasip1__
+	return 0;
+#else 
   udp_socket_t *socket = (udp_socket_t *)data;
   // TODO wasi-sockets: flags:
   // - MSG_PEEK: could be shimmed by performing the receive into a local
@@ -684,6 +797,7 @@ static ssize_t udp_recvfrom(void *data, void *buffer, size_t length, int flags,
   wasip3_list_u8_free(&streams->recv_result.val.ok.f0);
   return return_real_size ? datagram_size : bytes_to_copy;
 #endif
+#endif // __wasip1__
 }
 
 #ifdef __wasip3__
@@ -760,6 +874,9 @@ static void wasip3_send_ready(void *data, poll_state_t *state,
 static ssize_t udp_sendto(void *data, const void *buffer, size_t length,
                           int flags, const struct sockaddr *addr,
                           socklen_t addrlen) {
+#ifdef __wasip1__
+	return 0;
+#else
   udp_socket_t *socket = (udp_socket_t *)data;
   const int supported_flags = MSG_DONTWAIT;
   if ((flags & supported_flags) != flags) {
@@ -940,10 +1057,14 @@ static ssize_t udp_sendto(void *data, const void *buffer, size_t length,
 
   return length;
 #endif
+#endif // __wasip1__
 }
 
 static int udp_getsockopt(void *data, int level, int optname, void *optval,
                           socklen_t *optlen) {
+#ifdef __wasip1__
+	return 0;
+#else
   udp_socket_t *socket = (udp_socket_t *)data;
   int value;
 
@@ -1058,6 +1179,7 @@ static int udp_getsockopt(void *data, int level, int optname, void *optval,
   memcpy(optval, &value, *optlen < sizeof(int) ? *optlen : sizeof(int));
   *optlen = sizeof(int);
   return 0;
+#endif // __wasip1__
 }
 
 static int udp_setsockopt(void *data, int level, int optname,
@@ -1069,6 +1191,9 @@ static int udp_setsockopt(void *data, int level, int optname,
   }
   int intval = *(int *)optval;
 
+#ifdef __wasip1__
+  return 0;
+#else
   sockets_error_code_t error;
   sockets_borrow_udp_socket_t socket_borrow =
       sockets_borrow_udp_socket(socket->socket);
@@ -1152,10 +1277,14 @@ static int udp_setsockopt(void *data, int level, int optname,
     errno = ENOPROTOOPT;
     return -1;
   }
+#endif // __wasip1__
 }
 
 static int udp_poll_register(void *data, poll_state_t *state, short events) {
   udp_socket_t *socket = (udp_socket_t *)data;
+#ifdef __wasip1__
+  return 0;
+#else
   switch (socket->state.tag) {
   case UDP_SOCKET_STATE_UNBOUND:
     // In the unbound case, all we can do is assume immediate read and write
@@ -1228,27 +1357,33 @@ static int udp_poll_register(void *data, poll_state_t *state, short events) {
     return -1;
   }
   return 0;
+#endif
 }
 
 static int udp_fcntl_getfl(void *data) {
   udp_socket_t *socket = (udp_socket_t *)data;
   int flags = 0;
+#ifndef __wasip1__
   if (!socket->blocking) {
     flags |= O_NONBLOCK;
   }
+#endif
   return flags;
 }
 
 static int udp_fcntl_setfl(void *data, int flags) {
   udp_socket_t *socket = (udp_socket_t *)data;
+#ifndef __wasip1__
   if (flags & O_NONBLOCK) {
     socket->blocking = false;
   } else {
     socket->blocking = true;
   }
+#endif
   return 0;
 }
 
+#ifndef __wasip1__
 static descriptor_vtable_t udp_vtable = {
     .free = udp_free,
 
@@ -1267,3 +1402,4 @@ static descriptor_vtable_t udp_vtable = {
     .fcntl_getfl = udp_fcntl_getfl,
     .fcntl_setfl = udp_fcntl_setfl,
 };
+#endif

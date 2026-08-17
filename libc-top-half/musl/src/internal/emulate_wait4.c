@@ -1,3 +1,6 @@
+#ifndef __wasip1__
+// TODO: I don't see how this can work with wasip1. 
+// If it's absolutely needed, we'll have to do it without __syscall.
 #include <sys/wait.h>
 #include "syscall.h"
 
@@ -52,4 +55,5 @@ hidden long __emulate_wait4(int pid, int *status, int options, void *kru, int cp
 
 	return info.si_pid;
 }
+#endif
 #endif

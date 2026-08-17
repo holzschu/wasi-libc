@@ -1,3 +1,4 @@
+#include <wasi/api.h>
 #include <unistd.h>
 #include <stdlib.h>
 // iOS: comment out non-necessary directories

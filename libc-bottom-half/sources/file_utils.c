@@ -3,6 +3,9 @@
 #include <errno.h>
 #include <stddef.h>
 #include <string.h>
+
+#ifndef __wasip1__
+
 #include <wasi/file_utils.h>
 #include <wasi/wasip3_block.h>
 
@@ -801,3 +804,5 @@ int __wasilibc_write_poll(wasip3_io_state_t *iostate, poll_state_t *state) {
                             wasip3_poll_write_ready);
 }
 #endif // !__wasip2__
+
+#endif // !__wasip1__

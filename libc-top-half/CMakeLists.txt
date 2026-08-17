@@ -21,6 +21,7 @@ add_compile_options(
 # libraries below.
 add_library(musl-top-half-interface INTERFACE)
 target_include_directories(musl-top-half-interface INTERFACE
+  musl/include
   musl/src/include
   musl/src/internal
   musl/arch/wasm32

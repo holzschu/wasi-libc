@@ -2517,6 +2517,7 @@
 #define __DBL_MIN_10_EXP__ (-307)
 #define __DBL_MIN_EXP__ (-1021)
 #define __DBL_MIN__ 2.2250738585072014e-308
+#define __DBL_NORM_MAX__ 1.7976931348623157e+308
 #define __DECIMAL_DIG__ __LDBL_DECIMAL_DIG__
 #define __DEFINED_FILE 
 #define __DEFINED___isoc_va_list 
@@ -2601,6 +2602,7 @@
 #define __FLT_MIN_10_EXP__ (-37)
 #define __FLT_MIN_EXP__ (-125)
 #define __FLT_MIN__ 1.17549435e-38F
+#define __FLT_NORM_MAX__ 3.40282347e+38F
 #define __FLT_RADIX__ 2
 #define __compiler_ATOMIC_BOOL_LOCK_FREE 2
 #define __compiler_ATOMIC_CHAR16_T_LOCK_FREE 2
@@ -2619,26 +2621,31 @@
 #define __GNUC_VA_LIST 1
 #define __GXX_ABI_VERSION 1002
 #define __ILP32__ 1
+#define __INT16_C(c) c
 #define __INT16_C_SUFFIX__ 
 #define __INT16_FMTd__ "hd"
 #define __INT16_FMTi__ "hi"
 #define __INT16_MAX__ 32767
 #define __INT16_TYPE__ short
+#define __INT32_C(c) c
 #define __INT32_C_SUFFIX__ 
 #define __INT32_FMTd__ "d"
 #define __INT32_FMTi__ "i"
 #define __INT32_MAX__ 2147483647
 #define __INT32_TYPE__ int
+#define __INT64_C(c) c##LL
 #define __INT64_C_SUFFIX__ LL
 #define __INT64_FMTd__ "lld"
 #define __INT64_FMTi__ "lli"
 #define __INT64_MAX__ 9223372036854775807LL
 #define __INT64_TYPE__ long long int
+#define __INT8_C(c) c
 #define __INT8_C_SUFFIX__ 
 #define __INT8_FMTd__ "hhd"
 #define __INT8_FMTi__ "hhi"
 #define __INT8_MAX__ 127
 #define __INT8_TYPE__ signed char
+#define __INTMAX_C(c) c##LL
 #define __INTMAX_C_SUFFIX__ LL
 #define __INTMAX_FMTd__ "lld"
 #define __INTMAX_FMTi__ "lli"
@@ -2702,6 +2709,7 @@
 #define __LDBL_MIN_10_EXP__ (-4931)
 #define __LDBL_MIN_EXP__ (-16381)
 #define __LDBL_MIN__ 3.36210314311209350626267781732175260e-4932L
+#define __LDBL_NORM_MAX__ 1.18973149535723176508575932662800702e+4932L
 #define __LITTLE_ENDIAN 1234
 #define __LITTLE_ENDIAN__ 1
 #define __LONG_LONG_MAX__ 9223372036854775807LL
@@ -2825,6 +2833,9 @@
 #define __SIZE_TYPE__ long unsigned int
 #define __SIZE_WIDTH__ 32
 #define __STDARG_H 
+#define __STDC_EMBED_EMPTY__ 2
+#define __STDC_EMBED_FOUND__ 1
+#define __STDC_EMBED_NOT_FOUND__ 0
 #define __STDC_HOSTED__ 1
 #define __STDC_IEC_559__ 1
 #define __STDC_ISO_10646__ 201206L
@@ -2848,6 +2859,7 @@
 #define __UAPI_DEF_IP_MREQ 0
 #define __UAPI_DEF_SOCKADDR_IN 0
 #define __UAPI_DEF_SOCKADDR_IN6 0
+#define __UINT16_C(c) c
 #define __UINT16_C_SUFFIX__ 
 #define __UINT16_FMTX__ "hX"
 #define __UINT16_FMTo__ "ho"
@@ -2855,6 +2867,7 @@
 #define __UINT16_FMTx__ "hx"
 #define __UINT16_MAX__ 65535
 #define __UINT16_TYPE__ unsigned short
+#define __UINT32_C(c) c##U
 #define __UINT32_C_SUFFIX__ U
 #define __UINT32_FMTX__ "X"
 #define __UINT32_FMTo__ "o"
@@ -2862,6 +2875,7 @@
 #define __UINT32_FMTx__ "x"
 #define __UINT32_MAX__ 4294967295U
 #define __UINT32_TYPE__ unsigned int
+#define __UINT64_C(c) c##ULL
 #define __UINT64_C_SUFFIX__ ULL
 #define __UINT64_FMTX__ "llX"
 #define __UINT64_FMTo__ "llo"
@@ -2869,6 +2883,7 @@
 #define __UINT64_FMTx__ "llx"
 #define __UINT64_MAX__ 18446744073709551615ULL
 #define __UINT64_TYPE__ long long unsigned int
+#define __UINT8_C(c) c
 #define __UINT8_C_SUFFIX__ 
 #define __UINT8_FMTX__ "hhX"
 #define __UINT8_FMTo__ "hho"
@@ -2876,6 +2891,7 @@
 #define __UINT8_FMTx__ "hhx"
 #define __UINT8_MAX__ 255
 #define __UINT8_TYPE__ unsigned char
+#define __UINTMAX_C(c) c##ULL
 #define __UINTMAX_C_SUFFIX__ ULL
 #define __UINTMAX_FMTX__ "llX"
 #define __UINTMAX_FMTo__ "llo"
@@ -3139,6 +3155,8 @@
 #define __wasi_libc_find_relpath_h 
 #define __wasi_libc_h 
 #define __wasi_libc_nocwd_h 
+#define __wasi_sdk_major__ 33
+#define __wasi_sdk_version__ wasi-sdk-33-25-g42a2593
 #define __wasi_wasip1_h 
 #define __wasilibc___errno_h 
 #define __wasilibc___errno_values_h 
@@ -3207,6 +3225,11 @@
 #define __wasm32 1
 #define __wasm32__ 1
 #define __wasm__ 1
+#define __wasm_bulk_memory__ 1
+#define __wasm_bulk_memory_opt__ 1
+#define __wasm_multivalue__ 1
+#define __wasm_nontrapping_fptoint__ 1
+#define __wasm_reference_types__ 1
 #define _tolower(a) ((a)|0x20)
 #define _toupper(a) ((a)&0x5f)
 #define acos(x) __tg_real_complex(acos, (x))

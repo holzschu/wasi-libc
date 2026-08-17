@@ -1,3 +1,4 @@
+#include <wasi/api.h>
 #include <unistd.h>
 // iOS: 
 // #include "syscall.h" // commented out, since it fails compiling

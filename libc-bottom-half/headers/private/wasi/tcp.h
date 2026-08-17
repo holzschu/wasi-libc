@@ -3,7 +3,13 @@
 
 #include <wasi/version.h>
 
-#ifndef __wasip1__
+#ifdef __wasip1__
+typedef network_error_code_t sockets_error_code_t;
+typedef tcp_own_tcp_socket_t sockets_own_tcp_socket_t;
+typedef tcp_borrow_tcp_socket_t sockets_borrow_tcp_socket_t;
+typedef network_ip_address_family_t sockets_ip_address_family_t;
+#else 
+// #ifndef __wasip1__
 
 #include <sys/socket.h>
 #include <wasi/sockets_utils.h>

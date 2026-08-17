@@ -1,3 +1,4 @@
+#include <wasi/api.h>
 #include <unistd.h>
 #include <errno.h>
 #include <fcntl.h>

@@ -9,6 +9,8 @@
 
 #include "libc/sys/stat/stat_impl.h"
 
+#ifndef __wasip1__ 
+
 typedef struct {
   filesystem_own_descriptor_t file_handle;
   // Current position in stream, relative to the beginning of the
@@ -26,10 +28,12 @@ typedef struct {
   streams_own_pollable_t read_pollable;
   streams_own_pollable_t write_pollable;
 #else
+#ifdef __wasip3
   wasip3_io_state_t read;
   filesystem_future_result_void_error_code_t read_result;
   wasip3_io_state_t write;
   filesystem_future_result_void_error_code_t write_result;
+#endif
 #endif
 } file_t;
 
@@ -354,3 +358,5 @@ int __wasilibc_add_file(filesystem_own_descriptor_t file_handle, int oflag) {
   entry.data = file;
   return descriptor_table_insert(entry);
 }
+
+#endif // __wasip1__
