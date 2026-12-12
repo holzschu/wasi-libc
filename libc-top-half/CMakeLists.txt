@@ -20,8 +20,11 @@ add_compile_options(
 # Dummy interface library which helps configure headers/options for internal
 # libraries below.
 add_library(musl-top-half-interface INTERFACE)
+# On wasm32-wasip1, musl's stddef.h hides Clang's __need_wchar_t definition.
+if (NOT TARGET_TRIPLE STREQUAL "wasm32-wasip1")
+  target_include_directories(musl-top-half-interface INTERFACE musl/include)
+endif()
 target_include_directories(musl-top-half-interface INTERFACE
-  musl/include
   musl/src/include
   musl/src/internal
   musl/arch/wasm32
@@ -394,6 +397,15 @@ list(REMOVE_ITEM globbed_sources
 )
 
 list(APPEND top_half_sources ${globbed_sources})
+
+if (TARGET_TRIPLE STREQUAL "wasm32-wasip1")
+  add_sysroot_header(headers/ashell/spawn.h spawn.h)
+  add_sysroot_header(headers/ashell/sys/wait.h sys/wait.h)
+  list(APPEND top_half_sources
+    musl/src/process/ashell_process.c
+    musl/src/process/system.c
+  )
+endif()
 
 if (NOT (WASI STREQUAL "p1"))
   list(APPEND top_half_sources

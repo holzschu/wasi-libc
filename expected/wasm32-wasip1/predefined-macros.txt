@@ -2066,12 +2066,17 @@
 #define WCHAR_MAX (0x7fffffff+L'\0')
 #define WCHAR_MIN (-1-0x7fffffff+L'\0')
 #define WEOF 0xffffffffU
+#define WEXITSTATUS(s) (((s) & 0xff00) >> 8)
+#define WIFEXITED(s) (!WTERMSIG(s))
+#define WIFSIGNALED(s) (((s)&0xffff)-1U < 0xffu)
 #define WILL 251
 #define WINT_MAX UINT32_MAX
 #define WINT_MIN 0U
+#define WNOHANG 1
 #define WONT 252
 #define WORD_BIT 32
 #define WRQ 02
+#define WTERMSIG(s) ((s) & 0x7f)
 #define W_OK (2)
 #define X_OK (1)
 #define YESEXPR 0x50000
@@ -2423,6 +2428,7 @@
 #define _SEARCH_H 
 #define _SEMAPHORE_H 
 #define _SIZE_T 
+#define _SPAWN_H
 #define _STDALIGN_H 
 #define _STDBOOL_H 
 #define _STDC_PREDEF_H 
@@ -2455,6 +2461,7 @@
 #define _SYS_UIO_H 
 #define _SYS_UN_H 
 #define _SYS_UTSNAME_H 
+#define _SYS_WAIT_H
 #define _TAR_H 
 #define _TGMATH_H 
 #define _THREADS_H 

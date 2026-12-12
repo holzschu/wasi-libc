@@ -964,6 +964,8 @@ posix_close
 posix_fadvise
 posix_fallocate
 posix_memalign
+posix_spawn
+posix_spawnp
 pow
 pow10
 pow10f
@@ -1301,6 +1303,8 @@ vswprintf
 vswscanf
 vwprintf
 vwscanf
+wait
+waitpid
 wcpcpy
 wcpncpy
 wcrtomb

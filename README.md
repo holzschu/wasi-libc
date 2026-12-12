@@ -19,6 +19,10 @@ This fork of WASI Libc is adapted to run on a-Shell; system-based commands (cd, 
 The easiest way to get started with this is to use [wasi-sdk], which includes a
 build of `wasi-libc` in its sysroot.
 
+Both CMake and Make build `posix_spawn`, `posix_spawnp`, `waitpid`, and `wait` for `wasm32-wasip1` in this fork. Include `<spawn.h>` and `<sys/wait.h>` to use them without a separate library. The host must provide the `ashell_v1` process imports. The existing `system()` implementation uses `wasi_snapshot_preview1.ashell_system`.
+
+Pass `NULL` for file actions and attributes. The a-Shell worker requires `argv[0]` to match the command. Use `posix_spawnp` to search `PATH` or give `posix_spawn` a path containing a slash. Pass a child PID to `waitpid` to wait for that worker or `-1` to wait for any child. The supported options are `0` and `WNOHANG`.
+
 ## Building from source
 
 To build a WASI sysroot from source, obtain a WebAssembly-supporting C compiler
