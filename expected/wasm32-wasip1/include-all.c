@@ -119,6 +119,7 @@
 #include <sched.h>
 #include <search.h>
 #include <semaphore.h>
+#include <spawn.h>
 #include <stdalign.h>
 #include <stdbool.h>
 #include <stdc-predef.h>
@@ -155,6 +156,7 @@
 #include <sys/uio.h>
 #include <sys/un.h>
 #include <sys/utsname.h>
+#include <sys/wait.h>
 #include <syscall.h>
 #include <sysexits.h>
 #include <tar.h>

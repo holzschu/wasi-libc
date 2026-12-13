@@ -348,6 +348,10 @@ LIBC_TOP_HALF_MUSL_SOURCES = \
 # a-Shell: removed the filter-out for tmpfile (line 236): 
 #                 %/tmpnam.c %/tmpfile.c %/tempnam.c 
 
+ifeq ($(TARGET_TRIPLE),wasm32-wasip1)
+LIBC_TOP_HALF_MUSL_SOURCES += $(LIBC_TOP_HALF_MUSL_SRC_DIR)/process/ashell_process.c
+endif
+
 ifeq ($(WASI_SNAPSHOT), p2)
 LIBC_TOP_HALF_MUSL_SOURCES += \
     $(addprefix $(LIBC_TOP_HALF_MUSL_SRC_DIR)/, \
@@ -841,6 +845,10 @@ include_dirs:
 
 	# Remove selected header files.
 	$(RM) $(patsubst %,$(SYSROOT_INC)/%,$(MUSL_OMIT_HEADERS))
+ifeq ($(TARGET_TRIPLE),wasm32-wasip1)
+	# Install the a-Shell subset instead of the full musl process APIs.
+	cp -r $(LIBC_TOP_HALF_DIR)/headers/ashell/* "$(SYSROOT_INC)/"
+endif
 ifeq ($(WASI_SNAPSHOT), p2)
 	printf '#ifndef __wasilibc_use_wasip2\n#define __wasilibc_use_wasip2\n#endif\n' \
 		> "$(SYSROOT_INC)/__wasi_snapshot.h"

@@ -1,4 +1,6 @@
 __addtf3
+__ashell_process_spawn
+__ashell_process_wait
 __data_end
 __divtf3
 __eqtf2
