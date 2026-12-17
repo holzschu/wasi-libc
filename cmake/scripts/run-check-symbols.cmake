@@ -45,6 +45,13 @@ endforeach()
 list(FILTER defined_symbols INCLUDE REGEX " [A-Z] ")
 foreach(line IN LISTS defined_symbols)
   string(REGEX REPLACE ".* [A-Z] " "" symbol "${line}")
+  # Skip internal debug-only asserts
+  if (symbol MATCHES "__wasilibc_assert_.*" OR
+      symbol MATCHES "__wasm_(g|s)et_(stack_pointer|tls_base)" OR
+      symbol MATCHES "__wasm_init.*" OR
+      symbol MATCHES "__cabi_realloc_impl")
+    continue()
+  endif()
   list(APPEND final_defined_symbols ${symbol})
 endforeach()
 list(SORT final_defined_symbols)
@@ -55,6 +62,13 @@ list(REMOVE_DUPLICATES final_defined_symbols)
 list(FILTER undefined_symbols INCLUDE REGEX " U ")
 foreach(line IN LISTS undefined_symbols)
   string(REGEX REPLACE ".* U " "" symbol "${line}")
+  # Skip internal debug-only asserts
+  if (symbol MATCHES "__wasilibc_assert_.*" OR
+      symbol MATCHES "__wasm_(g|s)et_(stack_pointer|tls_base)" OR
+      symbol MATCHES "__wasm_init.*" OR
+      symbol MATCHES "__cabi_realloc_impl")
+    continue()
+  endif()
   list(APPEND final_undefined_symbols ${symbol})
 endforeach()
 list(SORT final_undefined_symbols)
@@ -79,7 +93,12 @@ foreach(symbol IN LISTS final_undefined_symbols)
      NOT symbol STREQUAL "__memory_base" AND
      NOT symbol STREQUAL "__indirect_function_table" AND
      NOT symbol STREQUAL "__wasm_first_page_end" AND
-     NOT symbol STREQUAL "__tls_base")
+     NOT symbol MATCHES "__wasm_(g|s)et_(stack_pointer|tls_base)" AND
+     NOT symbol MATCHES "__wasm_init.*" AND
+     NOT symbol MATCHES "__stack_pointer" AND
+     NOT symbol MATCHES "__init_stack_pointer" AND
+     NOT symbol MATCHES "__wasm_component_model_builtin.*" AND
+     NOT symbol MATCHES "^__tls_(base|size|align)$")
     file(APPEND ${out_undefined_symbols} "${symbol}\n")
   endif()
 endforeach()
@@ -133,6 +152,7 @@ execute_process(
     -U__wasm_nontrapping_fptoint__
     -U__wasm_bulk_memory__
     -U__wasm_bulk_memory_opt__
+    -U__wasm_libcall_thread_context__
     # Skip some other macros that vary between compiler versions
     -U__GNUC__
     -U__GNUC_MINOR__
@@ -166,7 +186,10 @@ foreach(line IN LISTS predefined_macro_lines)
      OR line MATCHES "^#define __MEMORY_SCOPE_"
      OR line MATCHES "^#define __GCC_(CON|DE)STRUCTIVE_SIZE"
      OR line MATCHES "^#define __STDC_EMBED_"
-     OR line MATCHES "^#define __(DBL|FLT|LDBL)_NORM_MAX__"
+     OR line MATCHES "^#define __STDC_DEFER_"
+     OR line MATCHES "^#define __SIG_ATOMIC"
+     OR line MATCHES "^#define __.*_MIN__"
+     OR line MATCHES "^#define __.*_MAX__"
      OR line MATCHES "^#define NDEBUG"
      OR line MATCHES "^#define __OPTIMIZE__"
      OR line MATCHES "^#define assert"

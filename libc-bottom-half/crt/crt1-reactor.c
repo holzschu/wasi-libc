@@ -1,8 +1,9 @@
 #if defined(_REENTRANT)
 #include <stdatomic.h>
 #endif
-extern void __wasi_init_tp(void);
 extern void __wasm_call_ctors(void);
+
+#include "wasip3_symbol_references.h"
 
 __attribute__((export_name("_initialize"))) void _initialize(void) {
 #if defined(_REENTRANT)
@@ -18,7 +19,6 @@ __attribute__((export_name("_initialize"))) void _initialize(void) {
   }
   initialized = 1;
 #endif
-  __wasi_init_tp();
 
   // The linker synthesizes this to call constructors.
   __wasm_call_ctors();

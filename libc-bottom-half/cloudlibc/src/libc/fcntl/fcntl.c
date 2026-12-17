@@ -8,15 +8,17 @@
 #include <stdarg.h>
 
 #ifndef __wasip1__
+#include <stddefer.h>
 #include <wasi/file_utils.h>
 #include <common/errors.h>
 #endif
 
 int fcntl(int fildes, int cmd, ...) {
 #if defined(__wasip2__) || defined(__wasip3__)
-  descriptor_table_entry_t *entry = descriptor_table_get_ref(fildes);
-  if (entry == NULL)
+  descriptor_table_entry_t entry;
+  if (descriptor_table_get(fildes, &entry) < 0)
     return -1;
+  defer descriptor_table_entry_dec(entry);
 #endif
 
   switch (cmd) {
@@ -51,12 +53,12 @@ int fcntl(int fildes, int cmd, ...) {
         oflags |= O_SEARCH;
       }
       return oflags;
-#elif defined(__wasip2__) || defined(__wasip3__) 
-      if (!entry->vtable->fcntl_getfl) {
+#elif defined(__wasip2__) || defined(__wasip3__)
+      if (!entry.vtable->fcntl_getfl) {
         errno = EINVAL;
         return -1;
       }
-      return entry->vtable->fcntl_getfl(entry->data);
+      return entry.vtable->fcntl_getfl(entry.data);
 #else
 # error "Unknown WASI version"
 #endif
@@ -77,16 +79,32 @@ int fcntl(int fildes, int cmd, ...) {
         return -1;
       }
 #elif defined(__wasip2__) || defined(__wasip3__)
-      if (!entry->vtable->fcntl_setfl) {
+      if (!entry.vtable->fcntl_setfl) {
         errno = EINVAL;
         return -1;
       }
-      return entry->vtable->fcntl_setfl(entry->data, flags);
+      return entry.vtable->fcntl_setfl(entry.data, flags);
 #else
 # error "Unknown WASI version"
 #endif
       return 0;
     }
+#ifndef __wasip1__
+    case F_DUPFD:
+    case F_DUPFD_CLOEXEC: {
+      va_list ap;
+      va_start(ap, cmd);
+      int minfd = va_arg(ap, int);
+      va_end(ap);
+      return descriptor_table_dup(fildes, DUP_OP_DUPFD, minfd);
+    }
+#endif
+    case F_GETLK:
+    case F_SETLK:
+    case F_SETLKW:
+      // POSIX advisory record locking is not supported by WASI.
+      errno = ENOTSUP;
+      return -1;
     default:
       errno = EINVAL;
       return -1;

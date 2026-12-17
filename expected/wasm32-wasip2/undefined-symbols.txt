@@ -17,7 +17,6 @@ __heap_end
 __letf2
 __lttf2
 __netf2
-__stack_pointer
 __subtf3
 __trunctfdf2
 __trunctfsf2
@@ -33,6 +32,7 @@ __wasm_import_environment_get_arguments
 __wasm_import_environment_get_environment
 __wasm_import_environment_initial_cwd
 __wasm_import_exit_exit
+__wasm_import_exit_exit_with_code
 __wasm_import_filesystem_descriptor_drop
 __wasm_import_filesystem_directory_entry_stream_drop
 __wasm_import_filesystem_filesystem_error_code

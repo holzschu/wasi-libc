@@ -120,6 +120,7 @@ set(bottom_half_sources
   sources/at_fdcwd.c
   sources/chdir.c
   sources/complex-builtins.c
+  sources/dup.c
   sources/environ.c
   sources/errno.c
   sources/getcwd.c
@@ -127,11 +128,14 @@ set(bottom_half_sources
   sources/isatty.c
   sources/math/fmin-fmax.c
   sources/math/math-builtins.c
+  sources/pipe.c
   sources/posix.c
+  sources/ppoll.c
   sources/preopens.c
   sources/reallocarray.c
   sources/sbrk.c
   sources/truncate.c
+  sources/__cabi_realloc_wrapper.S
 )
 
 if (WASI STREQUAL "p1")
@@ -179,6 +183,11 @@ if (WASI STREQUAL "p3")
   )
 endif()
 
+if (HAVE_WASM_LIBCALL_THREAD_CONTEXT)
+  list(APPEND bottom_half_sources sources/__wasm_task_hook.S
+    sources/wasip3_tls.c)
+endif()
+
 # Don't export symbols of generated code in shared libraries, so specifically
 # pass `-fvisibility=hidden`.
 set_source_files_properties(sources/wasip2.c PROPERTIES
@@ -212,6 +221,7 @@ foreach(file crt/crt1-command.c
   target_link_libraries(${stem} PRIVATE musl-top-half-interface)
   set_pic(${stem})
   target_compile_options(${stem} PRIVATE -fvisibility=default -fno-lto)
+  target_include_directories(${stem} PRIVATE headers/private)
 endforeach()
 
 set(crt_sysroot ${SYSROOT}/lib/${TARGET_TRIPLE})

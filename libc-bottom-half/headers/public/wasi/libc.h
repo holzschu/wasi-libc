@@ -2,6 +2,7 @@
 #define __wasi_libc_h
 
 #include <__struct_timespec.h>
+#include <__typedef_clockid_t.h>
 #include <__typedef_off_t.h>
 #include <unistd.h>
 #include <wasi/version.h>
@@ -31,10 +32,12 @@ void __wasilibc_reset_preopens();
 int __wasilibc_register_preopened_fd(int fd, const char *prefix);
 #endif
 
+#ifdef __wasip1__
 /// Renumber `fd` to `newfd`; similar to `dup2` but does a move rather than a
 /// copy.
 int __wasilibc_fd_renumber(int fd, int newfd)
     __attribute__((__warn_unused_result__));
+#endif
 
 /// Like `unlinkat`, but without depending on `__wasi_path_remove_directory`.
 int __wasilibc_unlinkat(int fd, const char *path)
@@ -83,6 +86,48 @@ void __wasilibc_enable_futex_busywait_on_current_thread(void);
 /// Fill a buffer with random bytes
 int __wasilibc_random(void *buffer, size_t len)
     __attribute__((__warn_unused_result__));
+
+enum {
+  __WASILIBC_FUTEX_WAKE_ALL = -1,
+  __WASILIBC_FUTEX_YIELD = 1 << 0,
+  __WASILIBC_FUTEX_TIMESPEC_ABSOLUTE = 1 << 1,
+};
+
+/// Wait on a futex after first confirming `*addr == val`.
+///
+/// Returns 0 when woken, or a negated errno on failure:
+/// - `-EWOULDBLOCK` if `*addr != val` at entry,
+/// - `-ETIMEDOUT` if the deadline expires.
+/// - `-EINVAL` if `addr` is unaligned.
+/// - `-EINVAL` if `at`'s `tv_nsec` field exceeds 1s.
+/// - `-EINVAL` if `at`'s `tv_nsec` field is negative.
+/// - `-EINVAL` if `at`'s `tv_sec` field is negative and it's a relative
+///   timeout.
+/// - `-EINVAL` if `clock` is invalid.
+/// - `-ENOMEM` if libc-internal data structures fail to get allocated.
+///
+/// The `clock` argument selects the clock used for `at`.
+/// If `at` is NULL, this waits indefinitely.
+/// The `flags` argument may be `__WASILIBC_FUTEX_TIMESPEC_ABSOLUTE` to
+/// indicate that `at` is an absolute time rather than a relative timeout.
+///
+/// In single-threaded builds, calling this function with arguments that would
+/// require waiting will trap.
+int __wasilibc_futex_wait(volatile int *addr, int val, clockid_t clock,
+                          const struct timespec *at, unsigned flags);
+
+/// Wake up to `count` threads waiting on the futex at `addr`.
+///
+/// Returns the number of threads woken on success, or a negated errno on
+/// failure:
+/// - `-EINVAL` if `flags` is invalid.
+///
+/// If `count` is `__WASILIBC_FUTEX_WAKE_ALL`, all waiters are woken.
+/// `flags` may be `__WASILIBC_FUTEX_YIELD` in cooperative-threading builds
+/// to yield to the woken thread(s) immediately. Otherwise, `flags` should be 0.
+///
+/// In single-threaded builds, this function is a no-op.
+int __wasilibc_futex_wake(volatile int *addr, int count, unsigned flags);
 
 #ifdef __cplusplus
 }

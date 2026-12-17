@@ -1,4 +1,6 @@
+#include "lock.h"
 #include <errno.h>
+#include <stddefer.h>
 #include <wasi/version.h>
 
 #ifdef __wasip3__
@@ -16,6 +18,8 @@ typedef stdout_future_result_void_error_code_t (*stdout_stream_func_t)(
     stdin_stream_u8_t data);
 
 typedef struct {
+  descriptor_refcnt_t refcnt;
+  DECLARE_STRONG_LOCK(lock);
   wasip3_io_state_t input;
   stdin_future_result_void_error_code_t input_result;
   // tristate: zero=unknown, valid handle=yes, -1=no
@@ -23,6 +27,8 @@ typedef struct {
 } stdin3_t;
 
 typedef struct {
+  descriptor_refcnt_t refcnt;
+  DECLARE_STRONG_LOCK(lock);
   // contains stream, result storage and result subtask
   stdout_future_result_void_error_code_t result;
   wasip3_io_state_t output;
@@ -53,6 +59,7 @@ static void translate_error(wasi_cli_types_error_code_t err) {
 
 static void stdin3_free(void *data) {
   stdin3_t *stdio = (stdin3_t *)data;
+  STRONG_ASSERT_EMPTY(stdio->lock);
   if (stdio->terminal_in.__handle > 0)
     terminal_input_terminal_input_drop_own(stdio->terminal_in);
   wasip3_read_state_close(&stdio->input);
@@ -63,9 +70,12 @@ static void stdin3_free(void *data) {
 
 static void stdout3_free(void *data) {
   stdout3_t *stdio = (stdout3_t *)data;
+  STRONG_ASSERT_EMPTY(stdio->lock);
   if (stdio->terminal_out.__handle > 0)
     terminal_output_terminal_output_drop_own(stdio->terminal_out);
+  STRONG_LOCK(stdio->lock);
   wasip3_write_state_close(&stdio->output);
+  STRONG_UNLOCK(stdio->lock);
   if (stdio->result)
     stdout_future_result_void_error_code_drop_readable(stdio->result);
   free(stdio);
@@ -73,6 +83,8 @@ static void stdout3_free(void *data) {
 
 static int stdout3_write_eof(void *data) {
   stdout3_t *stdio = (stdout3_t *)data;
+  STRONG_ASSERT_HELD(stdio->lock);
+
   if (stdio->result != 0) {
     stdout_result_void_error_code_t result;
     __wasilibc_future_block_on(
@@ -89,14 +101,18 @@ static int stdout3_write_eof(void *data) {
   return 0;
 }
 
-static int stdout3_write(void *data, wasi_write_t *out) {
+static int stdout3_get_write_stream(void *data, wasi_write_t *out) {
   stdout3_t *stdio = (stdout3_t *)data;
+  STRONG_LOCK(stdio->lock);
+  // .. intentionally don't unlock `stdio->lock` as this function lets the
+  // caller do that (see `descriptor_table.h` for details of this callback).
+
   if (!wasip3_io_state_present(&stdio->output)) {
     assert(!stdio->result);
     stdin_stream_u8_writer_t writer;
     stdin_stream_u8_t read_side = stdin_stream_u8_new(&writer);
     stdio->result = stdio->stream_func(read_side);
-    wasip3_io_state_init(&stdio->output, writer);
+    wasip3_io_state_init(&stdio->output, writer, stdio->lock);
   }
   out->offset = NULL;
   out->blocking = true;
@@ -109,6 +125,7 @@ static int stdout3_write(void *data, wasi_write_t *out) {
 
 static int stdin3_read_eof(void *data) {
   stdin3_t *stdio = (stdin3_t *)data;
+  STRONG_ASSERT_HELD(stdio->lock);
 
   if (stdio->input_result != 0) {
     stdin_result_void_error_code_t result;
@@ -125,13 +142,17 @@ static int stdin3_read_eof(void *data) {
   return 0;
 }
 
-static int stdin3_read(void *data, wasi_read_t *read) {
+static int stdin3_get_read_stream(void *data, wasi_read_t *read) {
   stdin3_t *stdio = (stdin3_t *)data;
+  STRONG_LOCK(stdio->lock);
+  // .. intentionally don't unlock `stdio->lock` as this function lets the
+  // caller do that (see `descriptor_table.h` for details of this callback).
+
   if (!wasip3_io_state_present(&stdio->input)) {
     assert(!stdio->input_result);
     stdin_tuple2_stream_u8_future_result_void_error_code_t result;
     stdin_read_via_stream(&result);
-    wasip3_io_state_init(&stdio->input, result.f0);
+    wasip3_io_state_init(&stdio->input, result.f0, stdio->lock);
     stdio->input_result = result.f1;
   }
   read->state = &stdio->input;
@@ -161,6 +182,9 @@ static int stdout3_fcntl_getfl(void *data) {
 
 static int stdin3_isatty(void *data) {
   stdin3_t *stdio = (stdin3_t *)data;
+  STRONG_LOCK(stdio->lock);
+  defer STRONG_UNLOCK(stdio->lock);
+
   if (stdio->terminal_in.__handle == 0) {
     if (!terminal_stdin_get_terminal_stdin(&stdio->terminal_in))
       stdio->terminal_in.__handle = KNOWN_NOT_A_TERMINAL;
@@ -170,6 +194,9 @@ static int stdin3_isatty(void *data) {
 
 static int stdout3_isatty(void *data) {
   stdout3_t *stdio = (stdout3_t *)data;
+  STRONG_LOCK(stdio->lock);
+  defer STRONG_UNLOCK(stdio->lock);
+
   if (stdio->terminal_out.__handle == 0) {
     if (!(*stdio->terminal_func)(&stdio->terminal_out))
       stdio->terminal_out.__handle = KNOWN_NOT_A_TERMINAL;
@@ -179,7 +206,7 @@ static int stdout3_isatty(void *data) {
 
 static descriptor_vtable_t stdin3_vtable = {
     .free = stdin3_free,
-    .get_read_stream = stdin3_read,
+    .get_read_stream = stdin3_get_read_stream,
     .fstat = stdio3_fstat,
     .fcntl_getfl = stdin3_fcntl_getfl,
     .isatty = stdin3_isatty,
@@ -187,7 +214,7 @@ static descriptor_vtable_t stdin3_vtable = {
 
 static descriptor_vtable_t stdout3_vtable = {
     .free = stdout3_free,
-    .get_write_stream = stdout3_write,
+    .get_write_stream = stdout3_get_write_stream,
     .fstat = stdio3_fstat,
     .fcntl_getfl = stdout3_fcntl_getfl,
     .isatty = stdout3_isatty,
@@ -201,7 +228,7 @@ static int stdio_add_input() {
   }
   descriptor_table_entry_t entry;
   entry.vtable = &stdin3_vtable;
-  entry.data = stdio;
+  entry.data = &stdio->refcnt;
   return descriptor_table_insert(entry);
 }
 
@@ -218,7 +245,7 @@ static int stdio3_add_output(
 
   descriptor_table_entry_t entry;
   entry.vtable = &stdout3_vtable;
-  entry.data = stdio;
+  entry.data = &stdio->refcnt;
   return descriptor_table_insert(entry);
 }
 

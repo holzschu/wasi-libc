@@ -3,11 +3,13 @@
 #endif
 
 #include <wasi/api.h>
+#include <wasi/descriptor_table.h>
 
-extern void __wasi_init_tp(void);
 extern void __wasm_call_ctors(void);
 extern int __main_void(void);
 extern void __wasm_call_dtors(void);
+
+#include "wasip3_symbol_references.h"
 
 #if defined(__wasip1__)
 __attribute__((export_name("_start"))) void _start(void)
@@ -16,10 +18,9 @@ __attribute__((export_name("_start"))) void _start(void)
 // doing. Given the special nature of this symbol this skip the typical
 // `wit-bindgen` rigamarole and the signature of this function is simple enough
 // that this shouldn't be too problematic (in theory).
-__attribute__((export_name("wasi:cli/run@0.2.0#run"))) int _start(void)
+__attribute__((export_name("wasi:cli/run@0.2.12#run"))) int _start(void)
 #elif defined(__wasip3__)
-__attribute__((export_name("wasi:cli/run@0.3.0-rc-2026-03-15#run"))) int
-_start(void)
+__attribute__((export_name("wasi:cli/run@0.3.0#run"))) int _start(void)
 #else
 #error "Unsupported WASI version"
 #endif
@@ -45,8 +46,6 @@ _start(void)
   started = 1;
 #endif
 
-  __wasi_init_tp();
-
   // The linker synthesizes this to call constructors.
   __wasm_call_ctors();
 
@@ -65,6 +64,7 @@ _start(void)
     __wasi_proc_exit(r);
   }
 #elif defined(__wasip2__) || defined(__wasip3__)
+  __wasilibc_assert_no_descriptor_leaks();
   return r != 0;
 #else
 #error "Unsupported WASI version"

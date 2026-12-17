@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #ifndef __wasip1__
+#include <stddefer.h>
 #include <wasi/file_utils.h>
 #include <common/errors.h>
 #endif
@@ -42,8 +43,10 @@ ssize_t pwrite(int fildes, const void *buf, size_t nbyte, off_t offset) {
 #elif defined(__wasip2__)
   // Translate the file descriptor to an internal handle
   filesystem_borrow_descriptor_t file_handle;
-  if (fd_to_file_handle(fildes, &file_handle) < 0)
+  descriptor_table_entry_t entry;
+  if (fd_to_file_handle(fildes, &entry, &file_handle) < 0)
     return -1;
+  defer descriptor_table_entry_dec(entry);
 
   // Convert `buf` to a WASI byte list
   wasip2_list_u8_t contents;
@@ -67,8 +70,10 @@ ssize_t pwrite(int fildes, const void *buf, size_t nbyte, off_t offset) {
   return bytes_written;
 #elif defined(__wasip3__)
   filesystem_borrow_descriptor_t file_handle;
-  if (fd_to_file_handle(fildes, &file_handle) < 0)
+  descriptor_table_entry_t entry;
+  if (fd_to_file_handle(fildes, &entry, &file_handle) < 0)
     return -1;
+  defer descriptor_table_entry_dec(entry);
 
   // Create a read/write stream, use `write-via-stream` to start writing,
   // then perform the write to see how much was accepted.
@@ -83,7 +88,7 @@ ssize_t pwrite(int fildes, const void *buf, size_t nbyte, off_t offset) {
     &closed);
   filesystem_stream_u8_drop_writable(writer);
 
-  // Wait for the subtask to resolve now that the writer half is closed and if
+  // Wait for the future to resolve now that the writer half is closed and if
   // we failed to write bytes (0 bytes written) and the result is an error we
   // can return -1.
   filesystem_result_void_error_code_t result;

@@ -39,7 +39,7 @@ jobs:
             upload: windows-clang-20
           - name: Build on WASIp2 Windows x86_64
             os: windows-2025
-            clang_version: 20.1.8
+            clang_version: 22.1.8
             args: -DTARGET_TRIPLE=wasm32-wasip2
 
           # Other versions of LLVM
@@ -74,7 +74,7 @@ jobs:
 
           - name: Test wasm32-wasip2
             os: ubuntu-24.04
-            clang_version: 20
+            clang_version: 22
             test: true
             upload: wasm32-wasip2
             args: -DTARGET_TRIPLE=wasm32-wasip2
@@ -90,15 +90,13 @@ jobs:
             os: ubuntu-24.04
             clang_version: 20
             test: true
-            test_with_v8: true
-            args: -DTARGET_TRIPLE=wasm32-wasip1
+            args: -DTARGET_TRIPLE=wasm32-wasip1 -DTEST_WITH_V8=ON
 
           - name: Test wasm32-wasip1-threads in V8
             os: ubuntu-24.04
             clang_version: 20
             test: true
-            test_with_v8: true
-            args: -DTARGET_TRIPLE=wasm32-wasip1-threads
+            args: -DTARGET_TRIPLE=wasm32-wasip1-threads -DTEST_WITH_V8=ON
 
           - name: Test wasm32-wasi-simd
             os: ubuntu-24.04
@@ -115,7 +113,7 @@ jobs:
 
           - name: Test wasm32-wasip2 (debug)
             os: ubuntu-24.04
-            clang_version: 20
+            clang_version: 22
             test: true
             args: -DCMAKE_BUILD_TYPE=Debug -DTARGET_TRIPLE=wasm32-wasip2
 
@@ -127,16 +125,28 @@ jobs:
 
           - name: Test wasm32-wasip3
             os: ubuntu-24.04
-            clang_version: 20
+            clang_version: 22
             test: true
             upload: wasm32-wasip3
-            args: -DTARGET_TRIPLE=wasm32-wasip3
+            args: -DTARGET_TRIPLE=wasm32-wasip3 -DCHECK_SYMBOLS=OFF
 
           - name: Test wasm32-wasip3 (debug)
             os: ubuntu-24.04
-            clang_version: 20
+            clang_version: wasi-sdk-34.0-rc.2
             test: true
             args: -DCMAKE_BUILD_TYPE=Debug -DTARGET_TRIPLE=wasm32-wasip3
+
+          - name: Test wasm32-wasip3 coop-threads
+            os: ubuntu-24.04
+            clang_version: wasi-sdk-34.0-rc.2
+            test: true
+            args: -DTARGET_TRIPLE=wasm32-wasip3 -DENABLE_COOP_THREADS=ON
+
+          - name: Test wasm32-wasip3 coop-threads (debug)
+            os: ubuntu-24.04
+            clang_version: wasi-sdk-34.0-rc.2
+            test: true
+            args: -DCMAKE_BUILD_TYPE=Debug -DTARGET_TRIPLE=wasm32-wasip3 -DENABLE_COOP_THREADS=ON
 
           - name: Test emmalloc
             os: ubuntu-24.04
@@ -146,19 +156,19 @@ jobs:
 
           - name: Test LTO
             os: ubuntu-24.04
-            clang_version: 20
+            clang_version: 22
             test: true
             args: -DLTO=full -DTARGET_TRIPLE=wasm32-wasip2 -DCHECK_SYMBOLS=OFF
 
           - name: Test wasip2 on macOS
             os: macos-15
-            clang_version: wasi-sdk-30
+            clang_version: wasi-sdk-33.0
             test: true
             args: -DTARGET_TRIPLE=wasm32-wasip2 -DCMAKE_C_COMPILER_WORKS=ON
 
           - name: Test wasip2 on Windows
             os: windows-2025
-            clang_version: 20.1.8
+            clang_version: 22.1.8
             test: true
             args: -DTARGET_TRIPLE=wasm32-wasip2
 
@@ -177,14 +187,6 @@ jobs:
         clang_version: ${{ matrix.clang_version }}
         llvm_asset_suffix: ${{ matrix.llvm_asset_suffix }}
 
-    - name: Install V8 dependencies
-      if: matrix.test_with_v8
-      run: |
-        npm -C test/scripts/browser-test install
-        npx -C test/scripts/browser-test playwright install chromium-headless-shell
-        echo ENGINE="$PWD/test/scripts/browser-test/harness.mjs" >> $GITHUB_ENV
-        echo CTEST_ARGS="--label-exclude v8fail" >> $GITHUB_ENV
-
     - name: Configure libc
       run: |
         cmake -G Ninja -S . -B build \
@@ -194,14 +196,14 @@ jobs:
 
     - name: Configure testing
       if: matrix.test
-      run: cmake -S . -B build -DENABLE_WERROR=ON -DBUILD_TESTS=ON -DENGINE=${{ env.ENGINE }}
+      run: cmake -S . -B build -DENABLE_WERROR=ON -DBUILD_TESTS=ON
 
     - name: Build
       run: ninja -C build -v
 
     - name: Test
       if: matrix.test
-      run: ctest --test-dir build/test --output-on-failure -j4 $CTEST_ARGS
+      run: ctest --test-dir build/test --output-on-failure -j4
 
     - uses: actions/upload-artifact@v6
       if: matrix.upload
@@ -246,11 +248,16 @@ jobs:
     - uses: actions/checkout@v6
       with:
         submodules: true
-    - run: cmake -S . -B build -DBUILD_TESTS=ON -G Ninja -DCMAKE_C_COMPILER=clang
+    - uses: ./.github/actions/setup
+      with:
+        clang_version: 22
+    - run: cmake -S . -B build -DBUILD_TESTS=ON -G Ninja -DCMAKE_C_COMPILER=clang-22
+    - run: ninja -C build format-check
+    - run: cmake -S . -B build -DTARGET_TRIPLE=wasm32-wasip1-threads
     - run: ninja -C build format-check
     - run: cmake -S . -B build -DTARGET_TRIPLE=wasm32-wasip2
     - run: ninja -C build format-check
-    - run: cmake -S . -B build -DTARGET_TRIPLE=wasm32-wasip1-threads
+    - run: cmake -S . -B build -DTARGET_TRIPLE=wasm32-wasip3
     - run: ninja -C build format-check
 
   rustfmt:
@@ -290,30 +297,33 @@ jobs:
         include:
           - name: wasm32-wasip1
             args: -DTARGET_TRIPLE=wasm32-wasip1
+            clang_version: wasi-sdk-32.0
           - name: emmalloc
             args: -DTARGET_TRIPLE=wasm32-wasip1 -DMALLOC=emmalloc
+            clang_version: wasi-sdk-32.0
           - name: wasm32-wasip2
             args: -DTARGET_TRIPLE=wasm32-wasip2
+            clang_version: wasi-sdk-32.0
           - name: wasm32-wasip3
             args: -DTARGET_TRIPLE=wasm32-wasip3
+            clang_version: wasi-sdk-32.0
+          - name: wasm32-wasip3 coop-threads
+            args: -DTARGET_TRIPLE=wasm32-wasip3 -DENABLE_COOP_THREADS=ON
+            clang_version: wasi-sdk-34.0-rc.2
     steps:
     - uses: actions/checkout@v6
       with:
         submodules: true
-    - run: |
-        curl https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-32/wasi-sdk-32.0-arm64-linux.tar.gz -L | tar xzvf -
-        echo "WASI_SDK_PATH=`pwd`/wasi-sdk-32.0-arm64-linux" >> $GITHUB_ENV
-      if: runner.os == 'Linux'
-      shell: bash
-      working-directory: ${{ runner.tool_cache }}
+    - uses: ./.github/actions/setup
+      with:
+        clang_version: ${{ matrix.clang_version }}
     - name: Setup wasi-libc
       run: |
         cmake -S . -B build -G Ninja \
           ${{ matrix.args }} \
           -DCMAKE_LINK_DEPENDS_USE_LINKER=OFF \
           -DPYTHON_TESTS=ON \
-          -DBUILD_TESTS=ON \
-          -DCMAKE_C_COMPILER=$WASI_SDK_PATH/bin/clang
+          -DBUILD_TESTS=ON
     - name: Build and test python
       run: ninja -C build -v python
 
