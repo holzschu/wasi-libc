@@ -121,10 +121,10 @@ endif
 # end of the archive, but once that LLD review lands and propagates into LLVM
 # then we don't have to do this.
 # a-Shell: we don't use chdir.c from bottom half, so keep the filter-out and don't add it back
-# Same with getcwd.c
+# Same with getcwd.c (removed ?)
 LIBC_BOTTOM_HALF_ALL_SOURCES := $(filter-out $(LIBC_BOTTOM_HALF_SOURCES)/chdir.c,$(LIBC_BOTTOM_HALF_ALL_SOURCES))
 LIBC_BOTTOM_HALF_ALL_SOURCES := $(filter-out $(LIBC_BOTTOM_HALF_SOURCES)/getcwd.c,$(LIBC_BOTTOM_HALF_ALL_SOURCES))
-# LIBC_BOTTOM_HALF_ALL_SOURCES := $(LIBC_BOTTOM_HALF_ALL_SOURCES) $(LIBC_BOTTOM_HALF_SOURCES)/chdir.c
+LIBC_BOTTOM_HALF_ALL_SOURCES := $(LIBC_BOTTOM_HALF_ALL_SOURCES) $(LIBC_BOTTOM_HALF_SOURCES)/chdir.c
 # let's add fts.c to that:
 LIBC_BOTTOM_HALF_ALL_SOURCES := $(LIBC_BOTTOM_HALF_ALL_SOURCES) fts/musl-fts/fts.c
 
@@ -209,6 +209,7 @@ LIBC_TOP_HALF_MUSL_SOURCES = \
         time/__secs_to_tm.c \
         time/__year_to_secs.c \
         time/__tz.c \
+        time/__utc.c \
         fcntl/creat.c \
         dirent/alphasort.c \
         dirent/versionsort.c \
@@ -236,35 +237,46 @@ LIBC_TOP_HALF_MUSL_SOURCES = \
         legacy/lutimes.c \
         stat/futimesat.c \
         legacy/getpagesize.c \
-		thread/single-threaded/pthread_barrier_destroy.c \
-		thread/single-threaded/pthread_barrier_init.c \
-		thread/single-threaded/pthread_barrier_wait.c \
-		thread/single-threaded/pthread_cond_broadcast.c \
-		thread/single-threaded/pthread_cond_destroy.c \
-		thread/single-threaded/pthread_cond_init.c \
-		thread/single-threaded/pthread_cond_signal.c \
-		thread/single-threaded/pthread_cond_timedwait.c \
-		thread/single-threaded/pthread_cond_wait.c \
+		thread/common/__lock.c \
+		thread/common/__wait.c \
+		thread/common/__timedwait.c \
+		thread/common/pthread_barrier_destroy.c \
+		thread/common/pthread_barrier_init.c \
+		thread/common/pthread_barrier_wait.c \
+		thread/common/pthread_cond_broadcast.c \
+		thread/common/pthread_cond_destroy.c \
+		thread/common/pthread_cond_init.c \
+		thread/common/pthread_cond_signal.c \
+		thread/common/pthread_cond_timedwait.c \
+		thread/common/pthread_cond_wait.c \
+		thread/single-threaded/futex.c \
 		thread/single-threaded/pthread_create.c \
 		thread/single-threaded/pthread_detach.c \
 		thread/single-threaded/pthread_join.c \
-		thread/single-threaded/pthread_mutex_consistent.c \
-		thread/single-threaded/pthread_mutex_getprioceiling.c \
-		thread/single-threaded/pthread_mutex_lock.c \
-		thread/single-threaded/pthread_mutex_timedlock.c \
-		thread/single-threaded/pthread_mutex_trylock.c \
-		thread/single-threaded/pthread_mutex_unlock.c \
-		thread/single-threaded/pthread_once.c \
-		thread/single-threaded/pthread_rwlock_rdlock.c \
-		thread/single-threaded/pthread_rwlock_timedrdlock.c \
-		thread/single-threaded/pthread_rwlock_timedwrlock.c \
-		thread/single-threaded/pthread_rwlock_tryrdlock.c \
-		thread/single-threaded/pthread_rwlock_trywrlock.c \
-		thread/single-threaded/pthread_rwlock_unlock.c \
-		thread/single-threaded/pthread_rwlock_wrlock.c \
-		thread/single-threaded/pthread_spin_lock.c \
-		thread/single-threaded/pthread_spin_trylock.c \
-		thread/single-threaded/pthread_spin_unlock.c \
+		thread/common/pthread_mutex_consistent.c \
+		thread/common/pthread_mutex_getprioceiling.c \
+		thread/common/pthread_mutex_setprioceiling.c \
+		thread/common/pthread_mutex_lock.c \
+		thread/common/pthread_mutex_timedlock.c \
+		thread/common/pthread_mutex_trylock.c \
+		thread/common/pthread_mutex_unlock.c \
+		thread/common/mtx_destroy.c \
+		thread/common/mtx_init.c \
+		thread/common/mtx_lock.c \
+		thread/common/mtx_timedlock.c \
+		thread/common/mtx_trylock.c \
+		thread/common/pthread_once.c \
+		thread/common/pthread_rwlock_rdlock.c \
+		thread/common/pthread_rwlock_timedrdlock.c \
+		thread/common/pthread_rwlock_timedwrlock.c \
+		thread/common/pthread_rwlock_tryrdlock.c \
+		thread/common/pthread_rwlock_trywrlock.c \
+		thread/common/pthread_rwlock_unlock.c \
+		thread/common/pthread_rwlock_wrlock.c \
+		thread/common/pthread_spin_lock.c \
+		thread/common/pthread_spin_trylock.c \
+		thread/common/pthread_spin_unlock.c \
+		thread/common/pthread_setconcurrency.c \
 		thread/common/default_attr.c \
 		thread/common/pthread_attr_destroy.c \
 		thread/common/pthread_attr_get.c \
@@ -308,11 +320,25 @@ LIBC_TOP_HALF_MUSL_SOURCES = \
 		thread/common/pthread_spin_init.c \
 		thread/common/pthread_testcancel.c \
 		thread/common/thrd_sleep.c \
+		thread/common/thrd_join.c \
+		thread/common/thrd_yield.c \
+        thread/common/sem_destroy.c \
+        thread/common/sem_getvalue.c \
+        thread/common/sem_init.c \
+        thread/common/sem_post.c \
+        thread/common/sem_timedwait.c \
+        thread/common/sem_trywait.c \
+        thread/common/sem_wait.c \
+		thread/common/sem_open.c \
+		thread/common/lock_ptc.c \
+		thread/common/pthread_getcpuclockid.c \
+		thread/common/pthread_getschedparam.c \
+		thread/common/pthread_setschedparam.c \
+		thread/common/pthread_setschedprio.c \
     ) \
-    $(filter-out %/procfdname.c %/syscall.c %/syscall_ret.c %/vdso.c %/version.c, \
+    $(filter-out %/procfdname.c %/syscall.c %/syscall_ret.c %/vdso.c %/version.c %/hashmap.c, \
                  $(wildcard $(LIBC_TOP_HALF_MUSL_SRC_DIR)/internal/*.c)) \
-    $(filter-out %/flockfile.c %/funlockfile.c %/__lockfile.c %/ftrylockfile.c \
-                 %/rename.c \
+    $(filter-out %/rename.c \
                  %/popen.c %/pclose.c \
                  %/remove.c \
                  %/gets.c, \
@@ -365,7 +391,6 @@ LIBC_TOP_HALF_MUSL_SOURCES += \
         env/__init_tls.c \
         stdio/__lockfile.c \
         stdio/flockfile.c \
-        stdio/ftrylockfile.c \
         stdio/funlockfile.c \
         thread/__lock.c \
         thread/__wait.c \
@@ -434,13 +459,15 @@ LIBC_TOP_HALF_MUSL_SOURCES += \
         thread/pthread_spin_trylock.c \
         thread/pthread_spin_unlock.c \
         thread/pthread_testcancel.c \
-        thread/sem_destroy.c \
-        thread/sem_getvalue.c \
-        thread/sem_init.c \
-        thread/sem_post.c \
-        thread/sem_timedwait.c \
-        thread/sem_trywait.c \
-        thread/sem_wait.c \
+        thread/common/sem_destroy.c \
+        thread/common/sem_getvalue.c \
+        thread/common/sem_init.c \
+        thread/common/sem_post.c \
+        thread/common/sem_timedwait.c \
+        thread/common/sem_trywait.c \
+        thread/common/sem_wait.c \
+		thread/common/sem_open.c \
+		thread/common/lock_ptc.c \
         thread/wasm32/wasi_thread_start.s \
     )
 endif
@@ -957,7 +984,7 @@ check-symbols: startup_files libc
 	# setjmp.h is excluded because it requires a different compiler option
 	#
 	cd "$(SYSROOT_INC)" && \
-	  for header in $$(find . -type f -not -name mman.h -not -name signal.h -not -name times.h -not -name resource.h -not -name setjmp.h $(INCLUDE_ALL_CLAUSES) |grep -v /bits/ |grep -v /c++/); do \
+	  for header in $$(find . -type f -not -name mman.h -not -name signal.h -not -name times.h -not -name resource.h -not -name setjmp.h -not -name __errno.h $(INCLUDE_ALL_CLAUSES) |grep -v /bits/ |grep -v /c++/); do \
 	      echo '#include <'$$header'>' | sed 's/\.\///' ; \
 	done |LC_ALL=C sort >$(SYSROOT_SHARE)/include-all.c ; \
 	cd - >/dev/null
@@ -994,23 +1021,31 @@ check-symbols: startup_files libc
 	    -std=gnu17 \
 	    -E -dM -Wno-\#warnings \
 	    -D_ALL_SOURCE \
-	    -U__llvm__ \
-	    -U__clang__ \
-	    -U__clang_major__ \
-	    -U__clang_minor__ \
-	    -U__clang_patchlevel__ \
-	    -U__clang_version__ \
-	    -U__clang_literal_encoding__ \
-	    -U__clang_wide_literal_encoding__ \
-	    -U__wasm_mutable_globals__ \
-	    -U__wasm_sign_ext__ \
-	    -U__GNUC__ \
-	    -U__GNUC_MINOR__ \
-	    -U__GNUC_PATCHLEVEL__ \
-	    -U__VERSION__ \
-	    -U__NO_MATH_ERRNO__ \
-	    -U__BITINT_MAXWIDTH__ \
-	    -U__FLT_EVAL_METHOD__ -Wno-builtin-macro-redefined \
+		-U__llvm__ \
+		-U__clang__ \
+		-U__clang_major__ \
+		-U__clang_minor__ \
+		-U__clang_patchlevel__ \
+		-U__clang_version__ \
+		-U__clang_literal_encoding__ \
+		-U__clang_wide_literal_encoding__ \
+		-U__wasm_extended_const__ \
+		-U__wasm_mutable_globals__ \
+		-U__wasm_sign_ext__ \
+		-U__wasm_multivalue__ \
+		-U__wasm_reference_types__ \
+		-U__wasm_nontrapping_fptoint__ \
+		-U__wasm_bulk_memory__ \
+		-U__wasm_bulk_memory_opt__ \
+		-U__wasm_libcall_thread_context__ \
+		-U__GNUC__ \
+		-U__GNUC_MINOR__ \
+		-U__GNUC_PATCHLEVEL__ \
+		-U__VERSION__ \
+		-U__NO_MATH_ERRNO__ \
+		-U__BITINT_MAXWIDTH__ \
+		-U__FLT_EVAL_METHOD__ \
+	    -Wno-builtin-macro-redefined \
 	    | sed -e 's/__[[:upper:][:digit:]]*_ATOMIC_\([[:upper:][:digit:]_]*\)_LOCK_FREE/__compiler_ATOMIC_\1_LOCK_FREE/' \
 	    | sed -e 's/__GNUC_VA_LIST $$/__GNUC_VA_LIST 1/' \
 	    | grep -v '^#define __\(BOOL\|INT_\(LEAST\|FAST\)\(8\|16\|32\|64\)\|INT\|LONG\|LLONG\|SHRT\)_WIDTH__' \
@@ -1018,10 +1053,18 @@ check-symbols: startup_files libc
 	    | grep -v '^#define __FPCLASS_' \
 	    | grep -v '^#define __FLT128_' \
 	    | grep -v '^#define __MEMORY_SCOPE_' \
+	    | grep -v '^#define __GCC_CONSTRUCTIVE_SIZE' \
+	    | grep -v '^#define __GCC_DESTRUCTIVE_SIZE' \
+	    | grep -v '^#define __STDC_EMBED_' \
+	    | grep -v '^#define __STDC_DEFER_' \
+	    | grep -v '^#define __SIG_ATOMIC' \
+	    | grep -v '^#define __.*_MIN__' \
+	    | grep -v '^#define __.*_MAX__' \
 	    | grep -v '^#define NDEBUG' \
 	    | grep -v '^#define __OPTIMIZE__' \
 	    | grep -v '^#define assert' \
 	    | grep -v '^#define __NO_INLINE__' \
+	    | grep -v '^#define __wasi_sdk_' \
 	    > "$(SYSROOT_SHARE)/predefined-macros.txt"
 
 	# Check that the computed metadata matches the expected metadata.

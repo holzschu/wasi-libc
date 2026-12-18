@@ -1,3 +1,4 @@
+#ifdef __wasip3__
 #include <wasi/wasip3_tls.h>
 
 size_t __wasilibc_tls_size(size_t *align) {
@@ -68,3 +69,4 @@ void __wasilibc_tls_init(void *layout) {
     next += library_size;
   }
 }
+#endif
